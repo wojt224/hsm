@@ -1,0 +1,16 @@
+version: '3'
+
+services:
+    hsm-api-service:
+        build:
+            context: .
+            dockerfile: docker/Dockerfile.softhsm
+            args:
+                USER_ID: '${USER_ID:-1000}' # $(id -u)
+                GROUP_ID: '${GROUP_ID:-1000}' # $(id -g)
+        volumes:
+            - './conf.yml:/src/conf.yml'
+            - './app:/src/app'
+            - './secrets:/src/secrets'
+        ports:
+            - "8000:8000"

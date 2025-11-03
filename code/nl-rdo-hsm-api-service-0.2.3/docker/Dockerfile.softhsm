@@ -1,0 +1,80 @@
+FROM python:3.8-slim-buster
+
+LABEL org.opencontainers.image.description="HSM API with SoftHSM for development purposes"
+
+ARG USER_ID=1000
+ARG GROUP_ID=1000
+
+ENV DEBIAN_FRONTEND noninteractive
+
+ENV EASYRSA_VERSION=3.1.5
+ENV EASYRSA_PKI=/src/secrets/pki
+
+# Install gcc for pkcs11
+RUN apt-get update \
+    && apt-get install -y \
+        gcc \
+        libtool \
+        libssl-dev \
+        autoconf \
+        automake \
+        git \
+        softhsm \
+        opensc \
+        wget \
+        supervisor \
+        nginx \
+        openssl \
+        sudo \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+# Create user en group with provided ids
+# Should fix file permission issues
+RUN addgroup --gid $GROUP_ID user
+RUN adduser --disabled-password --gecos '' --uid $USER_ID --gid $GROUP_ID user
+
+#  Add user to sudo group
+RUN adduser user sudo
+
+# Ensure sudo group users are not
+# asked for a password when using
+# sudo command by ammending sudoers file
+RUN echo '%sudo ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers
+
+# Setup easy-rsa
+WORKDIR /root
+
+RUN wget -P ~/ https://github.com/OpenVPN/easy-rsa/releases/download/v${EASYRSA_VERSION}/EasyRSA-${EASYRSA_VERSION}.tgz
+
+RUN tar xvf EasyRSA-${EASYRSA_VERSION}.tgz
+RUN rm EasyRSA-${EASYRSA_VERSION}.tgz
+RUN mv /root/EasyRSA-$EASYRSA_VERSION/ /usr/local/bin
+RUN ln -s /usr/local/bin/EasyRSA-$EASYRSA_VERSION/easyrsa /usr/local/bin
+
+# Install Python requirements
+# HSM Api Service
+WORKDIR /src
+
+COPY requirements.txt requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app app
+COPY docker/nginx nginx
+COPY docker/hsm-conf.yml conf.yml
+COPY docker/logging.conf logging.conf
+COPY docker/hypercorn-config.toml hypercorn-config.toml
+
+# Setup Supervisor
+COPY docker/start-container.sh /usr/local/bin/start-container.sh
+COPY docker/init-easyrsa.sh /usr/local/bin/init-easyrsa.sh
+COPY docker/init-softhsm.sh /usr/local/bin/init-softhsm.sh
+COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+RUN chmod +x /usr/local/bin/start-container.sh
+RUN chmod +x /usr/local/bin/init-easyrsa.sh
+RUN chmod +x /usr/local/bin/init-softhsm.sh
+
+# Expose port for HSM Api
+EXPOSE 8000/tcp
+
+ENTRYPOINT ["/bin/bash", "/usr/local/bin/start-container.sh"]

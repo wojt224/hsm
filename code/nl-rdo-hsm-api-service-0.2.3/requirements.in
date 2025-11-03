@@ -1,0 +1,14 @@
+# Dependency management
+pip-tools>=6.8
+
+# webdingen
+pydantic
+hypercorn
+fastapi
+python-pkcs11
+asn1crypto
+pyyaml
+pycryptodome
+
+## Fixed for compatibility for development requirements
+tomli==2.0.1

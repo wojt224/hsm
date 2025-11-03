@@ -1,0 +1,14 @@
+-c requirements.txt
+
+pylint
+mypy
+black
+types-ujson
+types-orjson
+types-PyYAML
+requests
+pytest
+exceptiongroup
+pytest-mock
+pytest-cov
+pynacl

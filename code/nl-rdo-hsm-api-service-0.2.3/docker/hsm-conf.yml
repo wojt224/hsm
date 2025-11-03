@@ -1,0 +1,13 @@
+modules:
+  - name: softhsm
+    module: /usr/lib/softhsm/libsofthsm2.so
+    slots:
+    - slot: SoftHSMLabel
+      pinfile: secrets/someslot-000.pin
+
+ca:
+  ca: secrets/pki/ca.crt
+  crl: secrets/pki/crl.pem
+tls:
+  certificate: secrets/pki/issued/hsmservice.crt
+  key: secrets/pki/private/hsmservice.key
