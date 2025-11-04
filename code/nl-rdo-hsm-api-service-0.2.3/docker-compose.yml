@@ -1,16 +1,80 @@
-version: '3'
+version: '3.8'
 
 services:
-    hsm-api-service:
-        build:
-            context: .
-            dockerfile: docker/Dockerfile.softhsm
-            args:
-                USER_ID: '${USER_ID:-1000}' # $(id -u)
-                GROUP_ID: '${GROUP_ID:-1000}' # $(id -g)
-        volumes:
-            - './conf.yml:/src/conf.yml'
-            - './app:/src/app'
-            - './secrets:/src/secrets'
-        ports:
-            - "8000:8000"
+  hsm-api-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        USER_ID: ${USER_ID:-1000}
+        GROUP_ID: ${GROUP_ID:-1000}
+        EASYRSA_VERSION: ${EASYRSA_VERSION:-3.1.5}
+      cache_from:
+        - hsm-api-service:latest
+    
+    image: hsm-api-service:latest
+    container_name: hsm-api-service
+    
+    restart: unless-stopped
+    
+    environment:
+      - USER_ID=${USER_ID:-1000}
+      - GROUP_ID=${GROUP_ID:-1000}
+      - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
+    
+    volumes:
+      - ./conf.yml:/src/conf.yml:ro
+      - ./app:/src/app:ro
+      - ./secrets:/src/secrets
+      - hsm-data:/var/lib/softhsm
+      - ./logs:/var/log/nginx
+    
+    ports:
+      - "${HSM_PORT:-8000}:8000"
+    
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    
+    security_opt:
+      - no-new-privileges:true
+    
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    
+    networks:
+      - hsm-network
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  hsm-data:
+    driver: local
+    name: hsm-api-data
+
+networks:
+  hsm-network:
+    driver: bridge
+    name: hsm-network
